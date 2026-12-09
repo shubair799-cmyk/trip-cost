@@ -1,0 +1,6 @@
+{
+  "appId": "com.tripcost.app",
+  "appName": "Trip Cost",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

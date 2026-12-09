@@ -1,0 +1,2374 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trip Cost — Group Expense &amp; Fuel Splitter</title>
+  <meta name="theme-color" content="#E11D48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Trip Cost" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23E11D48'/%3E%3Ccircle cx='64' cy='64' r='34' fill='none' stroke='white' stroke-width='8'/%3E%3Cpolygon points='64,36 74,64 64,92 54,64' fill='white'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23E11D48'/%3E%3Ccircle cx='64' cy='64' r='34' fill='none' stroke='white' stroke-width='8'/%3E%3Cpolygon points='64,36 74,64 64,92 54,64' fill='white'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            accent: {
+              DEFAULT: '#E11D48',
+              hover: '#BE123C',
+              soft: 'rgba(225, 29, 72, 0.14)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-app: #FFFFFF;
+      --bg-card: #F4F4F5;
+      --bg-card-elevated: #FFFFFF;
+      --bg-input: #FFFFFF;
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+      --border-subtle: #E4E4E7;
+      --accent: #E11D48;
+      --nav-bg: rgba(255, 255, 255, 0.92);
+    }
+
+    html.dark {
+      --bg-app: #0D0D0F;
+      --bg-card: #18181C;
+      --bg-card-elevated: #202026;
+      --bg-input: #111114;
+      --text-primary: #FFFFFF;
+      --text-secondary: #D4D4D8;
+      --text-muted: #A1A1AA;
+      --border-subtle: #27272F;
+      --accent: #E11D48;
+      --nav-bg: rgba(13, 13, 15, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    .app-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .app-card-elevated {
+      background-color: var(--bg-card-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .app-input {
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .app-input:focus {
+      outline: none;
+      border-color: #E11D48;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18);
+    }
+
+    .text-secondary {
+      color: var(--text-secondary);
+    }
+
+    .text-muted {
+      color: var(--text-muted);
+    }
+
+    .border-subtle {
+      border-color: var(--border-subtle);
+    }
+
+    .bottom-nav {
+      background-color: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .top-header {
+      background-color: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.35);
+      border-radius: 9999px;
+    }
+
+    @keyframes pulseSave {
+      0% { opacity: 0.3; transform: scale(0.95); }
+      50% { opacity: 1; transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .save-flash {
+      animation: pulseSave 0.35s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+  <!-- Top Header -->
+  <header class="top-header sticky top-0 z-30">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[#E11D48] flex items-center justify-center text-white shrink-0 shadow-sm shadow-[#E11D48]/30">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+        </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 class="text-base font-bold tracking-tight truncate">Trip Cost</h1>
+          <span id="save-indicator" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 transition-opacity duration-300">
+            <i data-lucide="check" class="w-3 h-3"></i>
+            <span id="save-indicator-text">Saved</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-backup" type="button" title="Backup & Restore JSON" class="w-9 h-9 rounded-xl app-card flex items-center justify-center hover:border-[#E11D48] transition-colors" aria-label="Backup and Restore">
+          <i data-lucide="hard-drive-download" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-theme-toggle" type="button" title="Toggle Dark / Light Theme" class="w-9 h-9 rounded-xl app-card flex items-center justify-center hover:border-[#E11D48] transition-colors" aria-label="Toggle Theme">
+          <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+          <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4 hidden"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-lg mx-auto px-4 pt-3 space-y-4">
+    <!-- Active Trip Bar -->
+    <section id="trip-context-bar" class="app-card rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-open-trip-switcher" type="button" class="flex items-center gap-2 min-w-0 text-left group">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="active-trip-name" class="font-bold text-base truncate group-hover:text-[#E11D48] transition-colors">Kozhikode to Munnar</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-muted shrink-0"></i>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5 text-xs text-muted">
+              <span id="active-trip-mode-label" class="font-medium text-[#E11D48]">Pool Mode</span>
+              <span>•</span>
+              <span id="active-trip-members-count">4 members</span>
+            </div>
+          </div>
+        </button>
+
+        <button id="btn-edit-trip" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#E11D48]/12 text-[#E11D48] hover:bg-[#E11D48]/20 transition-colors shrink-0 flex items-center gap-1.5">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          <span>Trip &amp; Members</span>
+        </button>
+      </div>
+
+      <!-- Member Chips Preview -->
+      <div id="member-chips-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+    </section>
+
+    <!-- TAB 1: FUEL CALCULATOR -->
+    <section id="panel-fuel" class="tab-panel space-y-4 hidden">
+      <div class="app-card rounded-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">Route &amp; Fuel Calculator</h2>
+            <p class="text-xs text-muted mt-0.5">Pick places to find routes, distance &amp; fuel cost</p>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-[#E11D48]/12 text-[#E11D48] flex items-center justify-center shrink-0">
+            <i data-lucide="map-pin" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <!-- From / To Place Inputs (Any Place Live Search) -->
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-1 gap-2 relative">
+            <div class="relative">
+              <label for="route-from" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">From Any Place</label>
+              <div class="relative flex items-center">
+                <i data-lucide="circle-dot" class="w-4 h-4 text-emerald-500 absolute left-3 pointer-events-none"></i>
+                <input id="route-from" type="text" autocomplete="off" placeholder="Search any city, town, or place..." class="app-input w-full rounded-xl pl-9 pr-3 py-2.5 text-sm font-medium" />
+              </div>
+              <div id="suggestions-from" class="absolute left-0 right-0 top-full mt-1 z-40 app-card-elevated rounded-xl shadow-xl overflow-hidden hidden max-h-52 overflow-y-auto"></div>
+            </div>
+
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1 relative">
+                <label for="route-to" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">To Any Place</label>
+                <div class="relative flex items-center">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-[#E11D48] absolute left-3 pointer-events-none"></i>
+                  <input id="route-to" type="text" autocomplete="off" placeholder="Search any destination..." class="app-input w-full rounded-xl pl-9 pr-3 py-2.5 text-sm font-medium" />
+                </div>
+                <div id="suggestions-to" class="absolute left-0 right-0 top-full mt-1 z-40 app-card-elevated rounded-xl shadow-xl overflow-hidden hidden max-h-52 overflow-y-auto"></div>
+              </div>
+              <button id="btn-swap-places" type="button" title="Swap From & To" class="mt-6 w-10 h-10 rounded-xl app-card-elevated flex items-center justify-center hover:border-[#E11D48] transition-colors shrink-0">
+                <i data-lucide="arrow-up-down" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-find-routes" type="button" class="w-full py-2.5 px-4 rounded-xl app-card-elevated border border-[#E11D48]/40 hover:border-[#E11D48] text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="navigation" class="w-4 h-4 text-[#E11D48]"></i>
+            <span id="btn-find-routes-label">Find Routes &amp; Distance</span>
+          </button>
+
+          <p id="route-status-msg" class="text-[11px] text-muted hidden"></p>
+
+          <!-- Route Options List -->
+          <div id="route-options-wrap" class="space-y-1.5 hidden">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Available Routes (tap to select)</div>
+            <div id="route-options-list" class="grid grid-cols-1 gap-1.5"></div>
+          </div>
+
+          <!-- Interactive Route Map -->
+          <div id="route-map-wrap" class="rounded-2xl overflow-hidden border border-subtle hidden">
+            <div id="route-map" style="height: 210px; width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- Vehicle Selector: Bike or Car -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">Which Vehicle Are You Taking?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="vehicle-type-bike" data-vehicle="bike" class="vehicle-type-btn py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all">
+              <i data-lucide="bike" class="w-4 h-4"></i>
+              <span>Bike</span>
+            </button>
+            <button type="button" id="vehicle-type-car" data-vehicle="car" class="vehicle-type-btn py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all">
+              <i data-lucide="car" class="w-4 h-4"></i>
+              <span>Car</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Fuel Type & Trip Type Toggles -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">Fuel Type</label>
+            <div class="grid grid-cols-2 p-1 rounded-xl app-input gap-1">
+              <button type="button" id="fuel-type-petrol" data-fuel="petrol" class="fuel-type-btn py-2 rounded-lg text-xs font-semibold transition-all">Petrol</button>
+              <button type="button" id="fuel-type-diesel" data-fuel="diesel" class="fuel-type-btn py-2 rounded-lg text-xs font-semibold transition-all">Diesel</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">Trip Type</label>
+            <div class="grid grid-cols-2 p-1 rounded-xl app-input gap-1">
+              <button type="button" id="trip-type-oneway" data-triptype="oneway" class="trip-type-btn py-2 rounded-lg text-xs font-semibold transition-all">One Way</button>
+              <button type="button" id="trip-type-round" data-triptype="round" class="trip-type-btn py-2 rounded-lg text-xs font-semibold transition-all">Round Trip</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Numeric Inputs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="fuel-distance" class="block text-xs font-medium text-secondary mb-1">
+              Distance (km)
+              <span id="fuel-distance-note" class="text-[11px] text-[#E11D48] font-semibold ml-1 hidden">(×2 Round)</span>
+            </label>
+            <input id="fuel-distance" type="number" min="0" step="1" inputmode="decimal" placeholder="e.g. 280" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+          </div>
+
+          <div>
+            <label for="fuel-mileage" class="block text-xs font-medium text-secondary mb-1">Mileage (km/L)</label>
+            <input id="fuel-mileage" type="number" min="0.1" step="0.5" inputmode="decimal" placeholder="e.g. 16" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+          </div>
+
+          <div>
+            <label for="fuel-price" class="block text-xs font-medium text-secondary mb-1">Fuel Price (₹/L)</label>
+            <input id="fuel-price" type="number" min="0" step="0.5" inputmode="decimal" placeholder="e.g. 106" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <!-- Live Fuel Result Card -->
+        <div class="rounded-2xl p-4 bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-white shadow-lg shadow-[#E11D48]/20">
+          <div class="flex items-center justify-between text-xs text-white/80 font-medium">
+            <span id="fuel-summary-subtitle">Petrol • Round Trip (560 km)</span>
+            <span id="fuel-per-person-preview">₹0 / person</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-4 items-end">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-white/75 font-semibold">Total Fuel Cost</div>
+              <div id="fuel-total-cost" class="text-3xl font-extrabold tracking-tight mt-0.5">₹0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] uppercase tracking-wider text-white/75 font-semibold">Fuel Needed</div>
+              <div id="fuel-total-liters" class="text-2xl font-bold mt-0.5">0.0 L</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Log Fuel Cost to Expenses -->
+        <button id="btn-add-fuel-to-expenses" type="button" class="w-full py-3 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Add Fuel Cost to Expenses</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXPENSES TRACKER -->
+    <section id="panel-expenses" class="tab-panel space-y-4">
+      <!-- Top Summary Card -->
+      <div class="app-card rounded-2xl p-4">
+        <div class="grid grid-cols-2 gap-3" id="expense-summary-grid">
+          <div class="app-card-elevated rounded-xl p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Total Spent</div>
+            <div id="summary-total-spent" class="text-xl font-extrabold mt-1">₹0</div>
+          </div>
+          <div class="app-card-elevated rounded-xl p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Cost Per Person</div>
+            <div id="summary-per-person" class="text-xl font-extrabold mt-1 text-[#E11D48]">₹0</div>
+          </div>
+        </div>
+
+        <!-- Pool Mode Remaining Banner -->
+        <div id="summary-pool-row" class="mt-3 app-card-elevated rounded-xl p-3 flex items-center justify-between gap-2 hidden">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Remaining Pool Balance</div>
+            <div id="summary-pool-sub" class="text-xs text-muted mt-0.5">Starting Pool: ₹0</div>
+          </div>
+          <div id="summary-pool-remaining" class="text-lg font-extrabold text-emerald-500">₹0</div>
+        </div>
+      </div>
+
+      <!-- Add / Edit Expense Trigger + Collapsible Form -->
+      <div class="app-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="expense-form-heading" class="text-base font-bold">Add Expense</h2>
+          <button id="btn-toggle-expense-form" type="button" class="text-xs font-semibold text-[#E11D48] hover:underline flex items-center gap-1">
+            <span id="toggle-expense-form-label">Hide</span>
+            <i id="toggle-expense-form-icon" data-lucide="chevron-up" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form id="expense-form" class="space-y-3">
+          <input type="hidden" id="expense-edit-id" value="" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label for="expense-title" class="block text-xs font-medium text-secondary mb-1">Expense Title</label>
+              <input id="expense-title" type="text" required placeholder="e.g. Breakfast, Munnar Room, Tea Garden Tickets" class="app-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label for="expense-amount" class="block text-xs font-medium text-secondary mb-1">Amount (₹)</label>
+              <input id="expense-amount" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="0" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+            </div>
+          </div>
+
+          <!-- Category Tags -->
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1.5">Category</label>
+            <div id="category-selector" class="flex flex-wrap gap-1.5">
+              <button type="button" data-cat="Fuel" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-subtle transition-all">
+                <i data-lucide="fuel" class="w-3.5 h-3.5"></i> Fuel
+              </button>
+              <button type="button" data-cat="Food" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-subtle transition-all">
+                <i data-lucide="utensils" class="w-3.5 h-3.5"></i> Food
+              </button>
+              <button type="button" data-cat="Stay" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-subtle transition-all">
+                <i data-lucide="bed-double" class="w-3.5 h-3.5"></i> Stay
+              </button>
+              <button type="button" data-cat="Tickets" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-subtle transition-all">
+                <i data-lucide="ticket" class="w-3.5 h-3.5"></i> Tickets
+              </button>
+              <button type="button" data-cat="Other" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-subtle transition-all">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Other
+              </button>
+            </div>
+          </div>
+
+          <!-- Paid By Selector + On-the-spot New Name -->
+          <div>
+            <label for="expense-paid-by" class="block text-xs font-medium text-secondary mb-1">Paid By</label>
+            <select id="expense-paid-by" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-medium"></select>
+            <div id="new-payer-wrap" class="mt-2 flex gap-2 hidden">
+              <input id="new-payer-name" type="text" placeholder="Type new member name..." class="app-input flex-1 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <!-- Split Between Selector -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-medium text-secondary">Split Between</label>
+              <button type="button" id="btn-split-all-toggle" class="text-[11px] font-semibold text-[#E11D48] hover:underline">Select All Equally</button>
+            </div>
+            <div id="split-between-list" class="flex flex-wrap gap-1.5"></div>
+            <p id="split-error" class="text-xs text-[#E11D48] mt-1 hidden">Select at least one member to split this bill.</p>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button id="btn-submit-expense" type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span id="submit-expense-label">Save Expense</span>
+            </button>
+            <button id="btn-cancel-edit" type="button" class="px-4 py-2.5 rounded-xl app-card-elevated text-sm font-semibold hidden">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Chronological Feed -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-sm font-bold">Expense Feed <span id="expense-count-badge" class="text-xs font-semibold text-muted ml-1">(0)</span></h3>
+          <span class="text-[11px] text-muted">Newest first</span>
+        </div>
+        <div id="expense-feed" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SETTLE UP -->
+    <section id="panel-settle" class="tab-panel space-y-4 hidden">
+      <!-- Who Owes Whom Card -->
+      <div class="app-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Who Owes Whom</h2>
+            <p class="text-xs text-muted mt-0.5">Simplest settlement steps for the group</p>
+          </div>
+          <button id="btn-copy-whatsapp" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy WhatsApp Summary</span>
+          </button>
+        </div>
+
+        <div id="settlement-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Member Balances Table / Cards -->
+      <div class="app-card rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-base font-bold">Member Balances</h3>
+          <p id="balances-subtitle" class="text-xs text-muted mt-0.5">Paid vs. fair share across all expenses</p>
+        </div>
+        <div id="member-balances-list" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Tab Navigation -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-30">
+    <div class="max-w-lg mx-auto px-3 h-16 grid grid-cols-3 gap-1 items-center">
+      <button type="button" data-tab="fuel" class="nav-tab-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors">
+        <i data-lucide="fuel" class="w-5 h-5"></i>
+        <span class="text-[11px] font-semibold">Fuel</span>
+      </button>
+      <button type="button" data-tab="expenses" class="nav-tab-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors relative">
+        <div class="relative">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span id="nav-expense-badge" class="hidden absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E11D48] text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </div>
+        <span class="text-[11px] font-semibold">Expenses</span>
+      </button>
+      <button type="button" data-tab="settle" class="nav-tab-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors">
+        <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+        <span class="text-[11px] font-semibold">Settle Up</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: Fuel Log Who Paid -->
+  <div id="modal-fuel-log" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Add Fuel Cost to Expenses</h3>
+        <button type="button" data-close-modal="modal-fuel-log" class="w-8 h-8 rounded-lg app-card-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="app-card-elevated rounded-xl p-3 flex items-center justify-between">
+        <div>
+          <div id="modal-fuel-title-preview" class="text-sm font-semibold">Petrol Fuel (560 km)</div>
+          <div id="modal-fuel-liters-preview" class="text-xs text-muted">35.0 L</div>
+        </div>
+        <div id="modal-fuel-amount-preview" class="text-lg font-extrabold text-[#E11D48]">₹3,710</div>
+      </div>
+      <div>
+        <label for="modal-fuel-paid-by" class="block text-xs font-medium text-secondary mb-1.5">Who paid for fuel?</label>
+        <select id="modal-fuel-paid-by" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-medium"></select>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" data-close-modal="modal-fuel-log" class="flex-1 py-2.5 rounded-xl app-card-elevated text-sm font-semibold">Cancel</button>
+        <button type="button" id="btn-confirm-fuel-log" class="flex-1 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold">Add Expense</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Trip Setup & Members -->
+  <div id="modal-trip-setup" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="app-card w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Trip Setup &amp; Members</h3>
+        <button type="button" data-close-modal="modal-trip-setup" class="w-8 h-8 rounded-lg app-card-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Switch / Create Trip -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold uppercase tracking-wider text-muted">Your Trips</label>
+          <button type="button" id="btn-create-new-trip" class="text-xs font-semibold text-[#E11D48] hover:underline flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Trip
+          </button>
+        </div>
+        <div id="trips-switcher-list" class="space-y-1.5"></div>
+      </div>
+
+      <hr class="border-subtle" />
+
+      <!-- Edit Current Trip Name -->
+      <div>
+        <label for="setup-trip-name" class="block text-xs font-medium text-secondary mb-1">Active Trip Name</label>
+        <input id="setup-trip-name" type="text" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" placeholder="e.g. Kozhikode to Munnar" />
+      </div>
+
+      <!-- Mode Toggle -->
+      <div>
+        <label class="block text-xs font-medium text-secondary mb-1.5">Expense Mode</label>
+        <div class="grid grid-cols-2 p-1 rounded-xl app-input gap-1">
+          <button type="button" id="mode-btn-pool" data-mode="pool" class="mode-toggle-btn py-2 rounded-lg text-xs font-semibold transition-all">Pool Mode</button>
+          <button type="button" id="mode-btn-payg" data-mode="payg" class="mode-toggle-btn py-2 rounded-lg text-xs font-semibold transition-all">Pay-As-You-Go</button>
+        </div>
+        <p id="mode-description" class="text-[11px] text-muted mt-1.5"></p>
+      </div>
+
+      <!-- Pool Starting Amount -->
+      <div id="setup-pool-amount-wrap" class="space-y-1.5">
+        <label for="setup-pool-per-person" class="block text-xs font-medium text-secondary">Starting Pool Contribution Per Person (₹)</label>
+        <input id="setup-pool-per-person" type="number" min="0" step="100" inputmode="decimal" class="app-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" placeholder="5000" />
+        <p id="setup-pool-total-preview" class="text-xs text-emerald-500 font-semibold"></p>
+      </div>
+
+      <!-- Members Management -->
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-secondary">Trip Members</label>
+        <div id="setup-members-list" class="space-y-2"></div>
+        <div class="flex gap-2 pt-1">
+          <input id="setup-add-member-input" type="text" placeholder="Member name..." class="app-input flex-1 rounded-xl px-3 py-2 text-sm" />
+          <button type="button" id="btn-add-person" class="px-3.5 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold shrink-0">+ Add Person</button>
+        </div>
+      </div>
+
+      <div class="pt-2 flex gap-2">
+        <button type="button" id="btn-delete-trip" class="px-3.5 py-2.5 rounded-xl border border-subtle text-xs font-semibold text-[#E11D48] hover:bg-[#E11D48]/10">Delete Trip</button>
+        <button type="button" data-close-modal="modal-trip-setup" class="flex-1 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Backup & Restore JSON -->
+  <div id="modal-backup" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Backup &amp; Restore</h3>
+        <button type="button" data-close-modal="modal-backup" class="w-8 h-8 rounded-lg app-card-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-muted">Export all your trips, members, and bills as a JSON file, or restore from a previous backup.</p>
+
+      <div class="grid grid-cols-1 gap-2.5">
+        <button type="button" id="btn-export-json" class="w-full py-3 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Export Backup (JSON)</span>
+        </button>
+
+        <label class="w-full py-3 px-4 rounded-xl app-card-elevated border border-dashed border-subtle hover:border-[#E11D48] text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+          <i data-lucide="upload" class="w-4 h-4 text-[#E11D48]"></i>
+          <span>Import Backup (JSON)</span>
+          <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
+        </label>
+      </div>
+      <p id="backup-status-msg" class="text-xs text-center hidden"></p>
+
+      <div class="pt-2 border-t border-subtle space-y-2">
+        <div class="text-xs font-bold">Use as Mobile App</div>
+        <p class="text-[11px] text-muted">Download the standalone app file or tap your browser menu → <strong>Add to Home Screen</strong> on Android/iPhone to launch it full-screen like a native app.</p>
+        <button type="button" id="btn-download-app-html" class="w-full py-2.5 px-4 rounded-xl app-card-elevated border border-subtle hover:border-[#E11D48] text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="smartphone" class="w-4 h-4 text-[#E11D48]"></i>
+          <span>Download Standalone App (.html)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Delete -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="app-card w-full max-w-sm rounded-2xl p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold">Confirm Action</h3>
+      <p id="confirm-message" class="text-xs text-secondary"></p>
+      <div class="flex gap-2">
+        <button type="button" id="btn-confirm-cancel" class="flex-1 py-2.5 rounded-xl app-card-elevated text-sm font-semibold">Cancel</button>
+        <button type="button" id="btn-confirm-ok" class="flex-1 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#18181C] text-white border border-[#27272F] shadow-xl text-xs font-semibold flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-200">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-message">Copied to clipboard</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'trip_cost_app_v1';
+      const THEME_KEY = 'trip_cost_theme_v1';
+
+      const CATEGORY_META = {
+        Fuel: { icon: 'fuel', color: 'text-amber-500 bg-amber-500/12' },
+        Food: { icon: 'utensils', color: 'text-emerald-500 bg-emerald-500/12' },
+        Stay: { icon: 'bed-double', color: 'text-blue-500 bg-blue-500/12' },
+        Tickets: { icon: 'ticket', color: 'text-purple-500 bg-purple-500/12' },
+        Other: { icon: 'receipt', color: 'text-zinc-400 bg-zinc-500/12' },
+      };
+
+      function uid(prefix) {
+        return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function createDefaultState() {
+        const now = Date.now();
+        const m1 = { id: 'm_shafi', name: 'Shafi' };
+        const m2 = { id: 'm_anas', name: 'Anas' };
+        const m3 = { id: 'm_rahul', name: 'Rahul' };
+        const m4 = { id: 'm_kiran', name: 'Kiran' };
+
+        const trip1 = {
+          id: 'trip_kozhikode_munnar',
+          name: 'Kozhikode to Munnar',
+          mode: 'pool',
+          poolPerPerson: 5000,
+          members: [m1, m2, m3, m4],
+          fuel: {
+            from: 'Kozhikode, Kerala',
+            to: 'Munnar, Kerala',
+            vehicle: 'car',
+            type: 'petrol',
+            tripType: 'round',
+            distance: 280,
+            mileage: 16,
+            price: 106,
+          },
+          expenses: [
+            {
+              id: 'exp_1',
+              title: 'Munnar Hilltop Homestay',
+              amount: 6400,
+              category: 'Stay',
+              paidBy: 'POOL',
+              splitBetween: ['m_shafi', 'm_anas', 'm_rahul', 'm_kiran'],
+              createdAt: now - 3600 * 1000 * 5,
+              updatedAt: null,
+            },
+            {
+              id: 'exp_2',
+              title: 'Breakfast at Adimali',
+              amount: 920,
+              category: 'Food',
+              paidBy: 'm_anas',
+              splitBetween: ['m_shafi', 'm_anas', 'm_rahul', 'm_kiran'],
+              createdAt: now - 3600 * 1000 * 3,
+              updatedAt: null,
+            },
+            {
+              id: 'exp_3',
+              title: 'Tea Garden & Museum Tickets',
+              amount: 600,
+              category: 'Tickets',
+              paidBy: 'm_shafi',
+              splitBetween: ['m_shafi', 'm_anas', 'm_rahul'],
+              createdAt: now - 3600 * 1000 * 1,
+              updatedAt: null,
+            },
+          ],
+        };
+
+        return {
+          activeTab: 'expenses',
+          activeTripId: trip1.id,
+          trips: [trip1],
+        };
+      }
+
+      let state = loadState();
+      let selectedCategory = 'Food';
+      let isExpenseFormOpen = true;
+      let confirmCallback = null;
+      let saveFlashTimer = null;
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // ignore storage errors
+        }
+        return createDefaultState();
+      }
+
+      function saveState(flash = true) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore storage errors
+        }
+        if (flash) {
+          triggerSaveIndicator();
+        }
+      }
+
+      function triggerSaveIndicator() {
+        const el = document.getElementById('save-indicator');
+        const txt = document.getElementById('save-indicator-text');
+        if (!el || !txt) return;
+        txt.textContent = 'Saved';
+        el.classList.remove('save-flash');
+        void el.offsetWidth;
+        el.classList.add('save-flash');
+        clearTimeout(saveFlashTimer);
+        saveFlashTimer = setTimeout(() => {
+          el.classList.remove('save-flash');
+        }, 800);
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-message');
+        if (!toast || !msgEl) return;
+        msgEl.textContent = msg;
+        toast.classList.remove('opacity-0', 'pointer-events-none');
+        toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0', 'pointer-events-none');
+        }, 2400);
+      }
+
+      function formatINR(num) {
+        const val = Number(num) || 0;
+        const rounded = Math.round(val * 100) / 100;
+        const hasDecimals = Math.abs(rounded - Math.round(rounded)) > 0.005;
+        return '₹' + rounded.toLocaleString('en-IN', {
+          minimumFractionDigits: hasDecimals ? 2 : 0,
+          maximumFractionDigits: hasDecimals ? 2 : 0,
+        });
+      }
+
+      function formatTime(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        return d.toLocaleString('en-IN', {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        });
+      }
+
+      function getActiveTrip() {
+        let trip = state.trips.find((t) => t.id === state.activeTripId);
+        if (!trip) {
+          trip = state.trips[0];
+          state.activeTripId = trip.id;
+        }
+        return trip;
+      }
+
+      function applyTheme(theme) {
+        const html = document.documentElement;
+        const sun = document.getElementById('theme-icon-sun');
+        const moon = document.getElementById('theme-icon-moon');
+        if (theme === 'light') {
+          html.classList.remove('dark');
+          if (sun) sun.classList.add('hidden');
+          if (moon) moon.classList.remove('hidden');
+        } else {
+          html.classList.add('dark');
+          if (sun) sun.classList.remove('hidden');
+          if (moon) moon.classList.add('hidden');
+        }
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (e) {}
+      }
+
+      function initTheme() {
+        let saved = 'dark';
+        try {
+          const t = localStorage.getItem(THEME_KEY);
+          if (t === 'light' || t === 'dark') saved = t;
+        } catch (e) {}
+        applyTheme(saved);
+      }
+
+      function openModal(id) {
+        const m = document.getElementById(id);
+        if (!m) return;
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const m = document.getElementById(id);
+        if (!m) return;
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        openModal('modal-confirm');
+      }
+
+      const KNOWN_PLACES = {
+        'kozhikode': [11.2588, 75.7804],
+        'calicut': [11.2588, 75.7804],
+        'munnar': [10.0889, 77.0595],
+        'kochi': [9.9312, 76.2673],
+        'cochin': [9.9312, 76.2673],
+        'ernakulam': [9.9816, 76.2999],
+        'wayanad': [11.6854, 76.1320],
+        'kalpetta': [11.6103, 76.0828],
+        'alleppey': [9.4981, 76.3388],
+        'alappuzha': [9.4981, 76.3388],
+        'vagamon': [9.6862, 76.9052],
+        'thrissur': [10.5276, 76.2144],
+        'thiruvananthapuram': [8.5241, 76.9366],
+        'trivandrum': [8.5241, 76.9366],
+        'kannur': [11.8745, 75.3704],
+        'ooty': [11.4102, 76.6950],
+        'kodaikanal': [10.2381, 77.4892],
+        'bengaluru': [12.9716, 77.5946],
+        'bangalore': [12.9716, 77.5946],
+        'mysuru': [12.2958, 76.6394],
+        'mysore': [12.2958, 76.6394],
+        'coorg': [12.3375, 75.8069],
+        'goa': [15.2993, 74.1240],
+        'chennai': [13.0827, 80.2707],
+        'hyderabad': [17.3850, 78.4867],
+        'mumbai': [19.0760, 72.8777],
+        'delhi': [28.7041, 77.1025],
+      };
+
+      let routeMap = null;
+      let routeLayerGroup = null;
+      let currentRoutes = [];
+      let selectedRouteIdx = 0;
+      let selectedCoords = { from: null, to: null };
+      let suggestTimers = { from: null, to: null };
+
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      async function geocodePlace(query) {
+        const clean = query.trim().toLowerCase().split(',')[0].trim();
+        try {
+          const photonUrl = 'https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(query.trim());
+          const res = await fetch(photonUrl);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.features) && data.features.length > 0) {
+              const feat = data.features[0];
+              const coords = feat.geometry && feat.geometry.coordinates;
+              if (coords && coords.length >= 2) {
+                return {
+                  lat: coords[1],
+                  lon: coords[0],
+                  label: (feat.properties && (feat.properties.name || feat.properties.city)) || query.trim().split(',')[0],
+                };
+              }
+            }
+          }
+        } catch (e) {
+          // try nominatim next
+        }
+        try {
+          const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query.trim());
+          const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              return {
+                lat: parseFloat(data[0].lat),
+                lon: parseFloat(data[0].lon),
+                label: data[0].display_name.split(',')[0],
+              };
+            }
+          }
+        } catch (e) {
+          // fallback to built-in places
+        }
+        if (KNOWN_PLACES[clean]) {
+          return {
+            lat: KNOWN_PLACES[clean][0],
+            lon: KNOWN_PLACES[clean][1],
+            label: query.trim().split(',')[0],
+          };
+        }
+        return null;
+      }
+
+      async function searchPlaceSuggestions(query) {
+        const q = query.trim();
+        if (q.length < 2) return [];
+        const results = [];
+        try {
+          const res = await fetch('https://photon.komoot.io/api/?limit=5&q=' + encodeURIComponent(q));
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.features)) {
+              data.features.forEach((f) => {
+                const c = f.geometry && f.geometry.coordinates;
+                const p = f.properties || {};
+                if (c && c.length >= 2) {
+                  const name = p.name || p.city || p.town || p.village || q;
+                  const sub = [p.city || p.county, p.state, p.country].filter((x) => x && x !== name).join(', ');
+                  results.push({
+                    lat: c[1],
+                    lon: c[0],
+                    label: name,
+                    fullLabel: sub ? `${name}, ${sub}` : name,
+                  });
+                }
+              });
+            }
+          }
+        } catch (e) {}
+
+        if (results.length === 0) {
+          try {
+            const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q=' + encodeURIComponent(q), {
+              headers: { 'Accept': 'application/json' },
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (Array.isArray(data)) {
+                data.forEach((item) => {
+                  const parts = item.display_name.split(',');
+                  results.push({
+                    lat: parseFloat(item.lat),
+                    lon: parseFloat(item.lon),
+                    label: parts[0].trim(),
+                    fullLabel: parts.slice(0, 3).map((x) => x.trim()).join(', '),
+                  });
+                });
+              }
+            }
+          } catch (e) {}
+        }
+
+        if (results.length === 0) {
+          const lower = q.toLowerCase();
+          Object.keys(KNOWN_PLACES).forEach((k) => {
+            if (k.includes(lower)) {
+              const title = k.charAt(0).toUpperCase() + k.slice(1);
+              results.push({
+                lat: KNOWN_PLACES[k][0],
+                lon: KNOWN_PLACES[k][1],
+                label: title,
+                fullLabel: title,
+              });
+            }
+          });
+        }
+        return results;
+      }
+
+      function renderPlaceSuggestions(which, items) {
+        const box = document.getElementById('suggestions-' + which);
+        if (!box) return;
+        if (!items || items.length === 0) {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+        box.innerHTML = '';
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full px-3 py-2.5 text-left text-xs hover:bg-[#E11D48]/12 border-b border-subtle last:border-b-0 flex items-center gap-2 transition-colors';
+          btn.innerHTML = `
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#E11D48] shrink-0"></i>
+            <span class="truncate font-medium">${escapeHtml(item.fullLabel)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            const inputEl = document.getElementById('route-' + which);
+            inputEl.value = item.fullLabel;
+            selectedCoords[which] = { lat: item.lat, lon: item.lon, label: item.label };
+            const trip = getActiveTrip();
+            trip.fuel[which] = item.fullLabel;
+            saveState(false);
+            box.classList.add('hidden');
+            if (document.getElementById('route-from').value.trim() && document.getElementById('route-to').value.trim()) {
+              findRoutesBetweenPlaces();
+            }
+          });
+          box.appendChild(btn);
+        });
+        box.classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      async function findRoutesBetweenPlaces() {
+        const trip = getActiveTrip();
+        const fromVal = document.getElementById('route-from').value.trim();
+        const toVal = document.getElementById('route-to').value.trim();
+        const statusEl = document.getElementById('route-status-msg');
+        const btnLabel = document.getElementById('btn-find-routes-label');
+
+        if (!fromVal || !toVal) {
+          showToast('Enter both From and To places.');
+          return;
+        }
+
+        trip.fuel.from = fromVal;
+        trip.fuel.to = toVal;
+        saveState(false);
+
+        btnLabel.textContent = 'Finding routes...';
+        statusEl.classList.add('hidden');
+
+        try {
+          const [p1, p2] = await Promise.all([
+            selectedCoords.from ? Promise.resolve(selectedCoords.from) : geocodePlace(fromVal),
+            selectedCoords.to ? Promise.resolve(selectedCoords.to) : geocodePlace(toVal),
+          ]);
+          if (!p1 || !p2) {
+            statusEl.textContent = 'Could not locate one of those places. Try adding a city/state name or enter km manually.';
+            statusEl.classList.remove('hidden');
+            btnLabel.textContent = 'Find Routes & Distance';
+            return;
+          }
+
+          let routes = [];
+          try {
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=full&geometries=geojson&alternatives=true`;
+            const res = await fetch(osrmUrl);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
+                routes = data.routes.slice(0, 3).map((r, idx) => ({
+                  id: idx,
+                  name: idx === 0 ? 'Fastest Route' : `Alternative Route ${idx}`,
+                  distanceKm: Math.round(r.distance / 1000),
+                  durationMin: Math.round(r.duration / 60),
+                  coords: r.geometry.coordinates.map((c) => [c[1], c[0]]),
+                  from: p1,
+                  to: p2,
+                }));
+              }
+            }
+          } catch (e) {
+            // fallback below
+          }
+
+          if (routes.length === 0) {
+            const straight = haversineKm(p1.lat, p1.lon, p2.lat, p2.lon);
+            const roadEst = Math.max(1, Math.round(straight * 1.28));
+            const mins = Math.round((roadEst / 45) * 60);
+            routes = [{
+              id: 0,
+              name: 'Estimated Road Route',
+              distanceKm: roadEst,
+              durationMin: mins,
+              coords: [[p1.lat, p1.lon], [p2.lat, p2.lon]],
+              from: p1,
+              to: p2,
+            }];
+          }
+
+          currentRoutes = routes;
+          selectedRouteIdx = 0;
+          applySelectedRoute(0);
+          renderRouteResults();
+        } finally {
+          btnLabel.textContent = 'Find Routes & Distance';
+        }
+      }
+
+      function applySelectedRoute(idx) {
+        const route = currentRoutes[idx];
+        if (!route) return;
+        selectedRouteIdx = idx;
+        const trip = getActiveTrip();
+        trip.fuel.distance = route.distanceKm;
+        saveState();
+        renderFuelTab();
+      }
+
+      function formatDuration(mins) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h <= 0) return `${m}m`;
+        return m > 0 ? `${h}h ${m}m` : `${h}h`;
+      }
+
+      function renderRouteResults() {
+        const wrap = document.getElementById('route-options-wrap');
+        const list = document.getElementById('route-options-list');
+        const mapWrap = document.getElementById('route-map-wrap');
+
+        if (!currentRoutes || currentRoutes.length === 0) {
+          wrap.classList.add('hidden');
+          mapWrap.classList.add('hidden');
+          return;
+        }
+
+        wrap.classList.remove('hidden');
+        list.innerHTML = '';
+        currentRoutes.forEach((r, idx) => {
+          const isSel = idx === selectedRouteIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between border transition-all ' +
+            (isSel ? 'border-[#E11D48] bg-[#E11D48]/10' : 'border-subtle app-card-elevated hover:border-[#E11D48]/50');
+          btn.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${escapeHtml(r.name)}</div>
+              <div class="text-[11px] text-muted">${escapeHtml(r.from.label)} → ${escapeHtml(r.to.label)} • ~${formatDuration(r.durationMin)}</div>
+            </div>
+            <div class="text-right shrink-0 ml-2">
+              <div class="text-sm font-extrabold ${isSel ? 'text-[#E11D48]' : ''}">${r.distanceKm} km</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            applySelectedRoute(idx);
+            renderRouteResults();
+          });
+          list.appendChild(btn);
+        });
+
+        // Render Leaflet Map
+        if (window.L) {
+          mapWrap.classList.remove('hidden');
+          if (!routeMap) {
+            routeMap = window.L.map('route-map', { zoomControl: true, attributionControl: false });
+            window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+              maxZoom: 18,
+            }).addTo(routeMap);
+            routeLayerGroup = window.L.layerGroup().addTo(routeMap);
+          }
+
+          routeLayerGroup.clearLayers();
+          let activeBounds = null;
+
+          // Draw non-selected routes first, then selected route on top
+          currentRoutes.forEach((r, idx) => {
+            if (idx === selectedRouteIdx) return;
+            window.L.polyline(r.coords, { color: '#71717A', weight: 4, opacity: 0.55, dashArray: '6 6' }).addTo(routeLayerGroup);
+          });
+
+          const selRoute = currentRoutes[selectedRouteIdx];
+          if (selRoute) {
+            const poly = window.L.polyline(selRoute.coords, { color: '#E11D48', weight: 5, opacity: 0.95 }).addTo(routeLayerGroup);
+            window.L.circleMarker([selRoute.from.lat, selRoute.from.lon], { radius: 6, color: '#10B981', fillColor: '#10B981', fillOpacity: 1 }).bindPopup(selRoute.from.label).addTo(routeLayerGroup);
+            window.L.circleMarker([selRoute.to.lat, selRoute.to.lon], { radius: 6, color: '#E11D48', fillColor: '#E11D48', fillOpacity: 1 }).bindPopup(selRoute.to.label).addTo(routeLayerGroup);
+            activeBounds = poly.getBounds();
+          }
+
+          setTimeout(() => {
+            if (routeMap) {
+              routeMap.invalidateSize();
+              if (activeBounds) routeMap.fitBounds(activeBounds, { padding: [24, 24] });
+            }
+          }, 80);
+        }
+      }
+
+      function calculateFuelMetrics(trip) {
+        const f = trip.fuel || { from: '', to: '', vehicle: 'car', type: 'petrol', tripType: 'oneway', distance: 0, mileage: 16, price: 106 };
+        const rawDist = Math.max(0, Number(f.distance) || 0);
+        const totalDist = f.tripType === 'round' ? rawDist * 2 : rawDist;
+        const mileage = Math.max(0, Number(f.mileage) || 0);
+        const price = Math.max(0, Number(f.price) || 0);
+        const liters = mileage > 0 ? totalDist / mileage : 0;
+        const cost = liters * price;
+        return {
+          rawDist,
+          totalDist,
+          mileage,
+          price,
+          liters,
+          cost,
+          vehicle: f.vehicle || 'car',
+          type: f.type || 'petrol',
+          tripType: f.tripType || 'oneway',
+        };
+      }
+
+      function calculateTripFinances(trip) {
+        const members = trip.members || [];
+        const memberCount = members.length;
+        const isPool = trip.mode === 'pool';
+        const poolPerPerson = isPool ? Math.max(0, Number(trip.poolPerPerson) || 0) : 0;
+        const startingPool = isPool ? poolPerPerson * memberCount : 0;
+
+        let totalSpent = 0;
+        let totalPaidFromPool = 0;
+
+        const memberStats = {};
+        members.forEach((m) => {
+          memberStats[m.id] = {
+            id: m.id,
+            name: m.name,
+            poolContributed: poolPerPerson,
+            directPaid: 0,
+            totalPaid: poolPerPerson,
+            fairShare: 0,
+            net: 0,
+          };
+        });
+
+        (trip.expenses || []).forEach((exp) => {
+          const amt = Math.max(0, Number(exp.amount) || 0);
+          totalSpent += amt;
+
+          if (exp.paidBy === 'POOL' && isPool) {
+            totalPaidFromPool += amt;
+          } else if (memberStats[exp.paidBy]) {
+            memberStats[exp.paidBy].directPaid += amt;
+            memberStats[exp.paidBy].totalPaid += amt;
+          }
+
+          const validSplitIds = (exp.splitBetween || []).filter((id) => memberStats[id]);
+          const splitTargets = validSplitIds.length > 0 ? validSplitIds : members.map((m) => m.id);
+          if (splitTargets.length > 0) {
+            const perShare = amt / splitTargets.length;
+            splitTargets.forEach((id) => {
+              memberStats[id].fairShare += perShare;
+            });
+          }
+        });
+
+        const remainingPool = isPool ? startingPool - totalPaidFromPool : 0;
+        const avgPerPerson = memberCount > 0 ? totalSpent / memberCount : 0;
+
+        const balances = members.map((m) => {
+          const s = memberStats[m.id];
+          s.net = s.totalPaid - s.fairShare;
+          return s;
+        });
+
+        const debtors = [];
+        const creditors = [];
+
+        balances.forEach((b) => {
+          const rounded = Math.round(b.net * 100) / 100;
+          if (rounded < -0.5) {
+            debtors.push({ name: b.name, amount: -rounded });
+          } else if (rounded > 0.5) {
+            creditors.push({ name: b.name, amount: rounded });
+          }
+        });
+
+        if (isPool) {
+          const poolRounded = Math.round(remainingPool * 100) / 100;
+          if (poolRounded > 0.5) {
+            debtors.push({ name: 'Trip Pool', amount: poolRounded });
+          } else if (poolRounded < -0.5) {
+            creditors.push({ name: 'Trip Pool', amount: -poolRounded });
+          }
+        }
+
+        debtors.sort((a, b) => b.amount - a.amount);
+        creditors.sort((a, b) => b.amount - a.amount);
+
+        const settlements = [];
+        let i = 0;
+        let j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const d = debtors[i];
+          const c = creditors[j];
+          const transfer = Math.min(d.amount, c.amount);
+          if (transfer >= 0.5) {
+            settlements.push({
+              from: d.name,
+              to: c.name,
+              amount: transfer,
+            });
+          }
+          d.amount -= transfer;
+          c.amount -= transfer;
+          if (d.amount < 0.5) i++;
+          if (c.amount < 0.5) j++;
+        }
+
+        return {
+          totalSpent,
+          startingPool,
+          totalPaidFromPool,
+          remainingPool,
+          avgPerPerson,
+          balances,
+          settlements,
+          isPool,
+        };
+      }
+
+      function renderAll() {
+        renderTripBar();
+        renderTabs();
+        renderFuelTab();
+        renderExpensesTab();
+        renderSettleTab();
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }
+
+      function renderTripBar() {
+        const trip = getActiveTrip();
+        document.getElementById('active-trip-name').textContent = trip.name;
+        document.getElementById('active-trip-mode-label').textContent =
+          trip.mode === 'pool' ? `Pool Mode (${formatINR(trip.poolPerPerson)}/person)` : 'Pay-As-You-Go';
+        document.getElementById('active-trip-members-count').textContent =
+          `${trip.members.length} member${trip.members.length === 1 ? '' : 's'}`;
+
+        const chipsEl = document.getElementById('member-chips-bar');
+        chipsEl.innerHTML = '';
+        trip.members.forEach((m) => {
+          const chip = document.createElement('span');
+          chip.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg app-card-elevated text-secondary';
+          chip.textContent = m.name;
+          chipsEl.appendChild(chip);
+        });
+      }
+
+      function renderTabs() {
+        const active = state.activeTab || 'expenses';
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        const panel = document.getElementById('panel-' + active);
+        if (panel) panel.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const isCurrent = btn.dataset.tab === active;
+          if (isCurrent) {
+            btn.classList.add('text-[#E11D48]', 'bg-[#E11D48]/10');
+            btn.classList.remove('text-muted');
+          } else {
+            btn.classList.remove('text-[#E11D48]', 'bg-[#E11D48]/10');
+            btn.classList.add('text-muted');
+          }
+        });
+
+        const trip = getActiveTrip();
+        const badge = document.getElementById('nav-expense-badge');
+        const count = (trip.expenses || []).length;
+        if (count > 0) {
+          badge.textContent = count;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderFuelTab() {
+        const trip = getActiveTrip();
+        const f = trip.fuel || { from: '', to: '', vehicle: 'car', type: 'petrol', tripType: 'oneway', distance: 0, mileage: 16, price: 106 };
+
+        const fromEl = document.getElementById('route-from');
+        const toEl = document.getElementById('route-to');
+        if (document.activeElement !== fromEl) fromEl.value = f.from || '';
+        if (document.activeElement !== toEl) toEl.value = f.to || '';
+
+        const currentVehicle = f.vehicle || 'car';
+        document.querySelectorAll('.vehicle-type-btn').forEach((btn) => {
+          const active = btn.dataset.vehicle === currentVehicle;
+          btn.className = 'vehicle-type-btn py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ' +
+            (active ? 'bg-[#E11D48] text-white border-[#E11D48] shadow-sm' : 'app-card-elevated border-subtle text-secondary hover:border-[#E11D48]/50');
+        });
+
+        document.getElementById('btn-find-routes').addEventListener('click', findRoutesBetweenPlaces);
+
+        document.getElementById('btn-swap-places').addEventListener('click', () => {
+          const fromEl = document.getElementById('route-from');
+          const toEl = document.getElementById('route-to');
+          const tmp = fromEl.value;
+          fromEl.value = toEl.value;
+          toEl.value = tmp;
+          const tmpCoord = selectedCoords.from;
+          selectedCoords.from = selectedCoords.to;
+          selectedCoords.to = tmpCoord;
+          const trip = getActiveTrip();
+          trip.fuel.from = fromEl.value.trim();
+          trip.fuel.to = toEl.value.trim();
+          saveState();
+          if (trip.fuel.from && trip.fuel.to) {
+            findRoutesBetweenPlaces();
+          }
+        });
+
+        ['from', 'to'].forEach((which) => {
+          const inp = document.getElementById('route-' + which);
+          inp.addEventListener('input', () => {
+            selectedCoords[which] = null;
+            const trip = getActiveTrip();
+            trip.fuel[which] = inp.value;
+            saveState(false);
+
+            clearTimeout(suggestTimers[which]);
+            const q = inp.value.trim();
+            if (q.length < 2) {
+              renderPlaceSuggestions(which, []);
+              return;
+            }
+            suggestTimers[which] = setTimeout(async () => {
+              const items = await searchPlaceSuggestions(q);
+              if (document.activeElement === inp) {
+                renderPlaceSuggestions(which, items);
+              }
+            }, 280);
+          });
+
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              document.getElementById('suggestions-' + which).classList.add('hidden');
+              findRoutesBetweenPlaces();
+            }
+          });
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#route-from') && !e.target.closest('#suggestions-from')) {
+            document.getElementById('suggestions-from').classList.add('hidden');
+          }
+          if (!e.target.closest('#route-to') && !e.target.closest('#suggestions-to')) {
+            document.getElementById('suggestions-to').classList.add('hidden');
+          }
+        });
+
+        document.querySelectorAll('.vehicle-type-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const trip = getActiveTrip();
+            const v = btn.dataset.vehicle;
+            trip.fuel.vehicle = v;
+            if (v === 'bike' && (Number(trip.fuel.mileage) === 16 || Number(trip.fuel.mileage) === 15)) {
+              trip.fuel.mileage = 45;
+            } else if (v === 'car' && Number(trip.fuel.mileage) === 45) {
+              trip.fuel.mileage = 16;
+            }
+            saveState();
+            renderFuelTab();
+          });
+        });
+
+        document.querySelectorAll('.fuel-type-btn').forEach((btn) => {
+          const active = btn.dataset.fuel === f.type;
+          btn.className = 'fuel-type-btn py-2 rounded-lg text-xs font-semibold transition-all ' +
+            (active ? 'bg-[#E11D48] text-white shadow-sm' : 'text-muted hover:text-secondary');
+        });
+
+        document.querySelectorAll('.trip-type-btn').forEach((btn) => {
+          const active = btn.dataset.triptype === f.tripType;
+          btn.className = 'trip-type-btn py-2 rounded-lg text-xs font-semibold transition-all ' +
+            (active ? 'bg-[#E11D48] text-white shadow-sm' : 'text-muted hover:text-secondary');
+        });
+
+        const distInput = document.getElementById('fuel-distance');
+        const milInput = document.getElementById('fuel-mileage');
+        const priceInput = document.getElementById('fuel-price');
+        if (document.activeElement !== distInput) distInput.value = f.distance || '';
+        if (document.activeElement !== milInput) milInput.value = f.mileage || '';
+        if (document.activeElement !== priceInput) priceInput.value = f.price || '';
+
+        const note = document.getElementById('fuel-distance-note');
+        if (f.tripType === 'round') note.classList.remove('hidden');
+        else note.classList.add('hidden');
+
+        const m = calculateFuelMetrics(trip);
+        const vehicleLabel = m.vehicle === 'bike' ? 'Bike' : 'Car';
+        const typeLabel = m.type === 'diesel' ? 'Diesel' : 'Petrol';
+        const tripLabel = m.tripType === 'round' ? 'Round Trip' : 'One Way';
+        document.getElementById('fuel-summary-subtitle').textContent = `${vehicleLabel} • ${typeLabel} • ${tripLabel} (${m.totalDist} km)`;
+        document.getElementById('fuel-total-cost').textContent = formatINR(m.cost);
+        document.getElementById('fuel-total-liters').textContent = `${m.liters.toFixed(1)} L`;
+
+        const perPerson = trip.members.length > 0 ? m.cost / trip.members.length : 0;
+        document.getElementById('fuel-per-person-preview').textContent = `${formatINR(perPerson)} / person`;
+      }
+
+      function renderExpensesTab() {
+        const trip = getActiveTrip();
+        const fin = calculateTripFinances(trip);
+
+        document.getElementById('summary-total-spent').textContent = formatINR(fin.totalSpent);
+        document.getElementById('summary-per-person').textContent = formatINR(fin.avgPerPerson);
+
+        const poolRow = document.getElementById('summary-pool-row');
+        if (fin.isPool) {
+          poolRow.classList.remove('hidden');
+          const remEl = document.getElementById('summary-pool-remaining');
+          remEl.textContent = formatINR(fin.remainingPool);
+          remEl.className = 'text-lg font-extrabold ' + (fin.remainingPool >= 0 ? 'text-emerald-500' : 'text-[#E11D48]');
+          document.getElementById('summary-pool-sub').textContent = `Starting Pool: ${formatINR(fin.startingPool)} • Used: ${formatINR(fin.totalPaidFromPool)}`;
+        } else {
+          poolRow.classList.add('hidden');
+        }
+
+        document.querySelectorAll('.cat-btn').forEach((btn) => {
+          const active = btn.dataset.cat === selectedCategory;
+          if (active) {
+            btn.classList.add('bg-[#E11D48]', 'text-white', 'border-[#E11D48]');
+          } else {
+            btn.classList.remove('bg-[#E11D48]', 'text-white', 'border-[#E11D48]');
+          }
+        });
+
+        const paidSelect = document.getElementById('expense-paid-by');
+        const prevPaid = paidSelect.value;
+        paidSelect.innerHTML = '';
+
+        if (trip.mode === 'pool') {
+          const optPool = document.createElement('option');
+          optPool.value = 'POOL';
+          optPool.textContent = 'Trip Pool (Coordinator)';
+          paidSelect.appendChild(optPool);
+        }
+
+        trip.members.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.name;
+          paidSelect.appendChild(opt);
+        });
+
+        const optNew = document.createElement('option');
+        optNew.value = '__NEW__';
+        optNew.textContent = '+ Type a new name...';
+        paidSelect.appendChild(optNew);
+
+        const validValues = Array.from(paidSelect.options).map((o) => o.value);
+        if (prevPaid && validValues.includes(prevPaid)) {
+          paidSelect.value = prevPaid;
+        } else if (trip.mode === 'pool') {
+          paidSelect.value = 'POOL';
+        } else if (trip.members[0]) {
+          paidSelect.value = trip.members[0].id;
+        }
+
+        toggleNewPayerInput(paidSelect.value === '__NEW__');
+
+        renderSplitCheckboxes();
+
+        const expenses = [...(trip.expenses || [])].sort((a, b) => b.createdAt - a.createdAt);
+        document.getElementById('expense-count-badge').textContent = `(${expenses.length})`;
+        const feedEl = document.getElementById('expense-feed');
+        feedEl.innerHTML = '';
+
+        if (expenses.length === 0) {
+          feedEl.innerHTML = `
+            <div class="app-card rounded-2xl p-6 text-center space-y-1.5">
+              <div class="text-sm font-semibold">No expenses yet</div>
+              <p class="text-xs text-muted">Add your first bill above or log fuel from the Fuel tab.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const memberMap = {};
+        trip.members.forEach((m) => { memberMap[m.id] = m.name; });
+
+        expenses.forEach((exp) => {
+          const meta = CATEGORY_META[exp.category] || CATEGORY_META.Other;
+          const payerName = exp.paidBy === 'POOL' ? 'Trip Pool' : (memberMap[exp.paidBy] || 'Unknown');
+
+          const validSplits = (exp.splitBetween || []).filter((id) => memberMap[id]);
+          let splitText = 'All Members Equally';
+          if (validSplits.length === 0 || validSplits.length === trip.members.length) {
+            splitText = `All (${trip.members.length})`;
+          } else {
+            splitText = validSplits.map((id) => memberMap[id]).join(', ');
+          }
+
+          const timeStr = formatTime(exp.createdAt);
+          const editedStr = exp.updatedAt ? ` • Edited ${formatTime(exp.updatedAt)}` : '';
+
+          const card = document.createElement('div');
+          card.className = 'app-card rounded-2xl p-3.5 flex items-start gap-3';
+          card.innerHTML = `
+            <div class="w-10 h-10 rounded-xl ${meta.color} flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm truncate">${escapeHtml(exp.title)}</div>
+                  <div class="text-[11px] text-muted mt-0.5">
+                    <span class="font-medium text-secondary">Paid by ${escapeHtml(payerName)}</span>
+                    <span> • Split: ${escapeHtml(splitText)}</span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-bold text-sm">${formatINR(exp.amount)}</div>
+                  <span class="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${meta.color} mt-0.5">${escapeHtml(exp.category)}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-subtle">
+                <span class="text-[11px] text-muted">${escapeHtml(timeStr + editedStr)}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="edit-expense" data-id="${exp.id}" class="px-2 py-1 rounded-lg app-card-elevated text-[11px] font-semibold hover:text-[#E11D48] transition-colors flex items-center gap-1">
+                    <i data-lucide="pencil" class="w-3 h-3"></i> Edit
+                  </button>
+                  <button type="button" data-action="delete-expense" data-id="${exp.id}" class="px-2 py-1 rounded-lg app-card-elevated text-[11px] font-semibold text-[#E11D48] hover:bg-[#E11D48]/10 transition-colors flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i> Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+          feedEl.appendChild(card);
+        });
+      }
+
+      function renderSplitCheckboxes(forceSelectedIds) {
+        const trip = getActiveTrip();
+        const container = document.getElementById('split-between-list');
+        const currentlyChecked = forceSelectedIds ||
+          Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map((cb) => cb.value);
+
+        const useAllByDefault = !forceSelectedIds && container.children.length === 0;
+        container.innerHTML = '';
+
+        trip.members.forEach((m) => {
+          const isChecked = useAllByDefault ? true : currentlyChecked.includes(m.id);
+          const label = document.createElement('label');
+          label.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl app-card-elevated text-xs font-medium cursor-pointer select-none';
+          label.innerHTML = `
+            <input type="checkbox" value="${m.id}" ${isChecked ? 'checked' : ''} class="accent-[#E11D48] w-3.5 h-3.5 rounded" />
+            <span>${escapeHtml(m.name)}</span>
+          `;
+          container.appendChild(label);
+        });
+      }
+
+      function renderSettleTab() {
+        const trip = getActiveTrip();
+        const fin = calculateTripFinances(trip);
+
+        const settleEl = document.getElementById('settlement-list');
+        settleEl.innerHTML = '';
+
+        if (trip.members.length === 0) {
+          settleEl.innerHTML = `<p class="text-xs text-muted">Add trip members to calculate settlements.</p>`;
+        } else if (fin.settlements.length === 0) {
+          settleEl.innerHTML = `
+            <div class="app-card-elevated rounded-xl p-4 text-center space-y-1">
+              <div class="text-sm font-semibold text-emerald-500">All Settled Up!</div>
+              <p class="text-xs text-muted">No pending transfers between members.</p>
+            </div>
+          `;
+        } else {
+          fin.settlements.forEach((s) => {
+            const row = document.createElement('div');
+            row.className = 'app-card-elevated rounded-xl p-3 flex items-center justify-between gap-2';
+            row.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-semibold text-sm truncate">${escapeHtml(s.from)}</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-[#E11D48] shrink-0"></i>
+                <span class="font-semibold text-sm truncate">${escapeHtml(s.to)}</span>
+              </div>
+              <span class="font-extrabold text-sm text-[#E11D48] shrink-0">${formatINR(s.amount)}</span>
+            `;
+            settleEl.appendChild(row);
+          });
+        }
+
+        const balEl = document.getElementById('member-balances-list');
+        balEl.innerHTML = '';
+        document.getElementById('balances-subtitle').textContent = fin.isPool
+          ? `Includes ${formatINR(trip.poolPerPerson)} pool contribution + direct bills paid`
+          : 'Total paid vs. fair share across all expenses';
+
+        fin.balances.forEach((b) => {
+          const isPositive = b.net >= 0.5;
+          const isNegative = b.net <= -0.5;
+          const netColor = isPositive ? 'text-emerald-500' : isNegative ? 'text-[#E11D48]' : 'text-muted';
+          const netLabel = isPositive
+            ? `+${formatINR(b.net)} to receive`
+            : isNegative
+              ? `-${formatINR(Math.abs(b.net))} to pay`
+              : 'Settled (₹0)';
+
+          const row = document.createElement('div');
+          row.className = 'app-card-elevated rounded-xl p-3 space-y-1.5';
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm">${escapeHtml(b.name)}</span>
+              <span class="font-bold text-xs ${netColor}">${netLabel}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-muted">
+              <span>Paid: <strong class="text-secondary">${formatINR(b.totalPaid)}</strong></span>
+              <span>Fair Share: <strong class="text-secondary">${formatINR(b.fairShare)}</strong></span>
+            </div>
+          `;
+          balEl.appendChild(row);
+        });
+      }
+
+      function renderTripSetupModal() {
+        const trip = getActiveTrip();
+        const switcher = document.getElementById('trips-switcher-list');
+        switcher.innerHTML = '';
+
+        state.trips.forEach((t) => {
+          const isCurrent = t.id === trip.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between border transition-colors ' +
+            (isCurrent ? 'border-[#E11D48] bg-[#E11D48]/10' : 'border-subtle app-card-elevated hover:border-[#E11D48]/50');
+          btn.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${escapeHtml(t.name)}</div>
+              <div class="text-[11px] text-muted">${t.members.length} members • ${(t.expenses || []).length} bills</div>
+            </div>
+            ${isCurrent ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E11D48] text-white">Active</span>' : ''}
+          `;
+          btn.addEventListener('click', () => {
+            state.activeTripId = t.id;
+            saveState(false);
+            resetExpenseForm();
+            renderAll();
+            renderTripSetupModal();
+          });
+          switcher.appendChild(btn);
+        });
+
+        document.getElementById('setup-trip-name').value = trip.name;
+
+        document.querySelectorAll('.mode-toggle-btn').forEach((btn) => {
+          const active = btn.dataset.mode === trip.mode;
+          btn.className = 'mode-toggle-btn py-2 rounded-lg text-xs font-semibold transition-all ' +
+            (active ? 'bg-[#E11D48] text-white shadow-sm' : 'text-muted hover:text-secondary');
+        });
+
+        const poolWrap = document.getElementById('setup-pool-amount-wrap');
+        const modeDesc = document.getElementById('mode-description');
+        if (trip.mode === 'pool') {
+          poolWrap.classList.remove('hidden');
+          modeDesc.textContent = 'Each member contributes an upfront amount to a shared pool held by a coordinator.';
+          const perInput = document.getElementById('setup-pool-per-person');
+          if (document.activeElement !== perInput) perInput.value = trip.poolPerPerson || 0;
+          const totalPool = (Number(trip.poolPerPerson) || 0) * trip.members.length;
+          document.getElementById('setup-pool-total-preview').textContent =
+            `Total Pool: ${formatINR(totalPool)} (${trip.members.length} × ${formatINR(trip.poolPerPerson || 0)})`;
+        } else {
+          poolWrap.classList.add('hidden');
+          modeDesc.textContent = 'No upfront pool. Everyone pays bills during the trip and settles up at the end.';
+        }
+
+        const membersList = document.getElementById('setup-members-list');
+        membersList.innerHTML = '';
+        trip.members.forEach((m) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2';
+
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = m.name;
+          inp.className = 'app-input flex-1 rounded-xl px-3 py-2 text-sm font-medium';
+          inp.addEventListener('change', () => {
+            const trimmed = inp.value.trim();
+            if (trimmed) {
+              m.name = trimmed;
+              saveState();
+              renderAll();
+              renderTripSetupModal();
+            } else {
+              inp.value = m.name;
+            }
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'w-9 h-9 rounded-xl app-card-elevated flex items-center justify-center text-muted hover:text-[#E11D48] transition-colors shrink-0';
+          delBtn.title = 'Remove member';
+          delBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+          delBtn.addEventListener('click', () => {
+            if (trip.members.length <= 1) {
+              showToast('A trip needs at least 1 member.');
+              return;
+            }
+            trip.members = trip.members.filter((x) => x.id !== m.id);
+            saveState();
+            renderAll();
+            renderTripSetupModal();
+          });
+
+          row.appendChild(inp);
+          row.appendChild(delBtn);
+          membersList.appendChild(row);
+        });
+
+        const delTripBtn = document.getElementById('btn-delete-trip');
+        delTripBtn.disabled = state.trips.length <= 1;
+        delTripBtn.classList.toggle('opacity-40', state.trips.length <= 1);
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function toggleNewPayerInput(show) {
+        const wrap = document.getElementById('new-payer-wrap');
+        const inp = document.getElementById('new-payer-name');
+        if (show) {
+          wrap.classList.remove('hidden');
+          inp.required = true;
+        } else {
+          wrap.classList.add('hidden');
+          inp.required = false;
+          inp.value = '';
+        }
+      }
+
+      function resetExpenseForm() {
+        document.getElementById('expense-edit-id').value = '';
+        document.getElementById('expense-title').value = '';
+        document.getElementById('expense-amount').value = '';
+        document.getElementById('expense-form-heading').textContent = 'Add Expense';
+        document.getElementById('submit-expense-label').textContent = 'Save Expense';
+        document.getElementById('btn-cancel-edit').classList.add('hidden');
+        document.getElementById('split-error').classList.add('hidden');
+        selectedCategory = 'Food';
+        const trip = getActiveTrip();
+        renderSplitCheckboxes(trip.members.map((m) => m.id));
+        renderExpensesTab();
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function bindEvents() {
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          applyTheme(isDark ? 'light' : 'dark');
+        });
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.tab;
+            saveState(false);
+            renderTabs();
+            if (state.activeTab === 'fuel') {
+              if (routeMap) {
+                setTimeout(() => routeMap.invalidateSize(), 60);
+              } else {
+                const trip = getActiveTrip();
+                if (trip.fuel && trip.fuel.from && trip.fuel.to && currentRoutes.length === 0) {
+                  findRoutesBetweenPlaces();
+                }
+              }
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+
+        document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+          confirmCallback = null;
+          closeModal('modal-confirm');
+        });
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (typeof confirmCallback === 'function') confirmCallback();
+          confirmCallback = null;
+          closeModal('modal-confirm');
+        });
+
+        document.getElementById('btn-open-trip-switcher').addEventListener('click', () => {
+          renderTripSetupModal();
+          openModal('modal-trip-setup');
+        });
+        document.getElementById('btn-edit-trip').addEventListener('click', () => {
+          renderTripSetupModal();
+          openModal('modal-trip-setup');
+        });
+
+        document.getElementById('setup-trip-name').addEventListener('input', (e) => {
+          const trip = getActiveTrip();
+          trip.name = e.target.value || 'Untitled Trip';
+          saveState();
+          renderTripBar();
+        });
+
+        document.querySelectorAll('.mode-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const trip = getActiveTrip();
+            trip.mode = btn.dataset.mode;
+            saveState();
+            renderAll();
+            renderTripSetupModal();
+          });
+        });
+
+        document.getElementById('setup-pool-per-person').addEventListener('input', (e) => {
+          const trip = getActiveTrip();
+          trip.poolPerPerson = Math.max(0, Number(e.target.value) || 0);
+          saveState();
+          renderAll();
+          const totalPool = trip.poolPerPerson * trip.members.length;
+          document.getElementById('setup-pool-total-preview').textContent =
+            `Total Pool: ${formatINR(totalPool)} (${trip.members.length} × ${formatINR(trip.poolPerPerson)})`;
+        });
+
+        document.getElementById('btn-add-person').addEventListener('click', () => {
+          const inp = document.getElementById('setup-add-member-input');
+          const name = inp.value.trim();
+          if (!name) return;
+          const trip = getActiveTrip();
+          trip.members.push({ id: uid('m'), name });
+          inp.value = '';
+          saveState();
+          renderAll();
+          renderTripSetupModal();
+        });
+
+        document.getElementById('setup-add-member-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('btn-add-person').click();
+          }
+        });
+
+        document.getElementById('btn-create-new-trip').addEventListener('click', () => {
+          const newTrip = {
+            id: uid('trip'),
+            name: 'New Group Trip',
+            mode: 'payg',
+            poolPerPerson: 5000,
+            members: [
+              { id: uid('m'), name: 'Person 1' },
+              { id: uid('m'), name: 'Person 2' },
+            ],
+            fuel: { type: 'petrol', tripType: 'oneway', distance: 120, mileage: 15, price: 106 },
+            expenses: [],
+          };
+          state.trips.push(newTrip);
+          state.activeTripId = newTrip.id;
+          saveState();
+          resetExpenseForm();
+          renderAll();
+          renderTripSetupModal();
+          showToast('New trip created');
+        });
+
+        document.getElementById('btn-delete-trip').addEventListener('click', () => {
+          if (state.trips.length <= 1) return;
+          const trip = getActiveTrip();
+          openConfirm('Delete Trip?', `Delete "${trip.name}" and all its expenses? This cannot be undone.`, () => {
+            state.trips = state.trips.filter((t) => t.id !== trip.id);
+            state.activeTripId = state.trips[0].id;
+            saveState();
+            resetExpenseForm();
+            renderAll();
+            renderTripSetupModal();
+            showToast('Trip deleted');
+          });
+        });
+
+        document.querySelectorAll('.fuel-type-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const trip = getActiveTrip();
+            trip.fuel.type = btn.dataset.fuel;
+            if (trip.fuel.type === 'diesel' && Number(trip.fuel.price) === 106) {
+              trip.fuel.price = 95;
+            } else if (trip.fuel.type === 'petrol' && Number(trip.fuel.price) === 95) {
+              trip.fuel.price = 106;
+            }
+            saveState();
+            renderFuelTab();
+          });
+        });
+
+        document.querySelectorAll('.trip-type-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const trip = getActiveTrip();
+            trip.fuel.tripType = btn.dataset.triptype;
+            saveState();
+            renderFuelTab();
+          });
+        });
+
+        ['fuel-distance', 'fuel-mileage', 'fuel-price'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', () => {
+            const trip = getActiveTrip();
+            trip.fuel.distance = Math.max(0, Number(document.getElementById('fuel-distance').value) || 0);
+            trip.fuel.mileage = Math.max(0, Number(document.getElementById('fuel-mileage').value) || 0);
+            trip.fuel.price = Math.max(0, Number(document.getElementById('fuel-price').value) || 0);
+            saveState();
+            renderFuelTab();
+          });
+        });
+
+        document.getElementById('btn-add-fuel-to-expenses').addEventListener('click', () => {
+          const trip = getActiveTrip();
+          const m = calculateFuelMetrics(trip);
+          if (m.cost <= 0) {
+            showToast('Enter distance, mileage, and price first.');
+            return;
+          }
+          const typeLabel = m.type === 'diesel' ? 'Diesel' : 'Petrol';
+          document.getElementById('modal-fuel-title-preview').textContent = `${typeLabel} Fuel (${m.totalDist} km)`;
+          document.getElementById('modal-fuel-liters-preview').textContent = `${m.liters.toFixed(1)} L`;
+          document.getElementById('modal-fuel-amount-preview').textContent = formatINR(m.cost);
+
+          const sel = document.getElementById('modal-fuel-paid-by');
+          sel.innerHTML = '';
+          if (trip.mode === 'pool') {
+            const optPool = document.createElement('option');
+            optPool.value = 'POOL';
+            optPool.textContent = 'Trip Pool (Coordinator)';
+            sel.appendChild(optPool);
+          }
+          trip.members.forEach((mem) => {
+            const opt = document.createElement('option');
+            opt.value = mem.id;
+            opt.textContent = mem.name;
+            sel.appendChild(opt);
+          });
+          openModal('modal-fuel-log');
+        });
+
+        document.getElementById('btn-confirm-fuel-log').addEventListener('click', () => {
+          const trip = getActiveTrip();
+          const m = calculateFuelMetrics(trip);
+          const paidBy = document.getElementById('modal-fuel-paid-by').value;
+          const typeLabel = m.type === 'diesel' ? 'Diesel' : 'Petrol';
+          const roundedCost = Math.round(m.cost);
+
+          trip.expenses.push({
+            id: uid('exp'),
+            title: `${typeLabel} Fuel (${m.totalDist} km)`,
+            amount: roundedCost,
+            category: 'Fuel',
+            paidBy,
+            splitBetween: trip.members.map((mem) => mem.id),
+            createdAt: Date.now(),
+            updatedAt: null,
+          });
+
+          saveState();
+          closeModal('modal-fuel-log');
+          state.activeTab = 'expenses';
+          renderAll();
+          showToast('Fuel cost added to expenses');
+        });
+
+        document.getElementById('btn-toggle-expense-form').addEventListener('click', () => {
+          isExpenseFormOpen = !isExpenseFormOpen;
+          const form = document.getElementById('expense-form');
+          const lbl = document.getElementById('toggle-expense-form-label');
+          form.classList.toggle('hidden', !isExpenseFormOpen);
+          lbl.textContent = isExpenseFormOpen ? 'Hide' : 'Show';
+        });
+
+        document.querySelectorAll('.cat-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedCategory = btn.dataset.cat;
+            renderExpensesTab();
+          });
+        });
+
+        document.getElementById('expense-paid-by').addEventListener('change', (e) => {
+          toggleNewPayerInput(e.target.value === '__NEW__');
+        });
+
+        document.getElementById('btn-split-all-toggle').addEventListener('click', () => {
+          const trip = getActiveTrip();
+          renderSplitCheckboxes(trip.members.map((m) => m.id));
+          document.getElementById('split-error').classList.add('hidden');
+        });
+
+        document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+          resetExpenseForm();
+        });
+
+        document.getElementById('expense-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const trip = getActiveTrip();
+          const title = document.getElementById('expense-title').value.trim();
+          const amount = Number(document.getElementById('expense-amount').value);
+          if (!title || !amount || amount <= 0) return;
+
+          let paidBy = document.getElementById('expense-paid-by').value;
+          if (paidBy === '__NEW__') {
+            const newName = document.getElementById('new-payer-name').value.trim();
+            if (!newName) {
+              showToast('Please enter the new member name.');
+              return;
+            }
+            const newMember = { id: uid('m'), name: newName };
+            trip.members.push(newMember);
+            paidBy = newMember.id;
+          }
+
+          let splitIds = Array.from(
+            document.querySelectorAll('#split-between-list input[type="checkbox"]:checked')
+          ).map((cb) => cb.value);
+
+          if (splitIds.length === 0) {
+            document.getElementById('split-error').classList.remove('hidden');
+            return;
+          }
+          document.getElementById('split-error').classList.add('hidden');
+
+          const editId = document.getElementById('expense-edit-id').value;
+          if (editId) {
+            const idx = trip.expenses.findIndex((x) => x.id === editId);
+            if (idx !== -1) {
+              trip.expenses[idx] = {
+                ...trip.expenses[idx],
+                title,
+                amount,
+                category: selectedCategory,
+                paidBy,
+                splitBetween: splitIds,
+                updatedAt: Date.now(),
+              };
+            }
+            showToast('Expense updated');
+          } else {
+            trip.expenses.push({
+              id: uid('exp'),
+              title,
+              amount,
+              category: selectedCategory,
+              paidBy,
+              splitBetween: splitIds,
+              createdAt: Date.now(),
+              updatedAt: null,
+            });
+            showToast('Expense added');
+          }
+
+          saveState();
+          resetExpenseForm();
+          renderAll();
+        });
+
+        document.getElementById('expense-feed').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+          const trip = getActiveTrip();
+          const exp = trip.expenses.find((x) => x.id === id);
+          if (!exp) return;
+
+          if (action === 'edit-expense') {
+            isExpenseFormOpen = true;
+            document.getElementById('expense-form').classList.remove('hidden');
+            document.getElementById('toggle-expense-form-label').textContent = 'Hide';
+
+            document.getElementById('expense-edit-id').value = exp.id;
+            document.getElementById('expense-title').value = exp.title;
+            document.getElementById('expense-amount').value = exp.amount;
+            selectedCategory = exp.category || 'Other';
+            document.getElementById('expense-form-heading').textContent = 'Edit Expense';
+            document.getElementById('submit-expense-label').textContent = 'Update Expense';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+            renderExpensesTab();
+            document.getElementById('expense-paid-by').value = exp.paidBy;
+            toggleNewPayerInput(false);
+            renderSplitCheckboxes(exp.splitBetween);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (action === 'delete-expense') {
+            openConfirm('Delete Expense?', `Remove "${exp.title}" (${formatINR(exp.amount)})?`, () => {
+              trip.expenses = trip.expenses.filter((x) => x.id !== id);
+              saveState();
+              if (document.getElementById('expense-edit-id').value === id) {
+                resetExpenseForm();
+              }
+              renderAll();
+              showToast('Expense deleted');
+            });
+          }
+        });
+
+        document.getElementById('btn-copy-whatsapp').addEventListener('click', () => {
+          const trip = getActiveTrip();
+          const fin = calculateTripFinances(trip);
+          const lines = [
+            `*${trip.name} — Trip Cost Summary*`,
+            `Mode: ${fin.isPool ? 'Pool Mode' : 'Pay-As-You-Go'}`,
+            `Total Spent: ${formatINR(fin.totalSpent)}`,
+            `Avg Per Person: ${formatINR(fin.avgPerPerson)}`,
+          ];
+          if (fin.isPool) {
+            lines.push(`Remaining Pool: ${formatINR(fin.remainingPool)}`);
+          }
+          lines.push('', '*Settle Up:*');
+          if (fin.settlements.length === 0) {
+            lines.push('All settled up!');
+          } else {
+            fin.settlements.forEach((s) => {
+              lines.push(`• ${s.from} -> ${s.to}: ${formatINR(s.amount)}`);
+            });
+          }
+          const text = lines.join('\n');
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+              () => showToast('WhatsApp summary copied!'),
+              () => fallbackCopy(text)
+            );
+          } else {
+            fallbackCopy(text);
+          }
+        });
+
+        document.getElementById('btn-backup').addEventListener('click', () => {
+          document.getElementById('backup-status-msg').classList.add('hidden');
+          openModal('modal-backup');
+        });
+
+        document.getElementById('btn-download-app-html').addEventListener('click', () => {
+          const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: 'text/html' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'trip-cost-app.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Trip Cost app downloaded');
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const dataStr = JSON.stringify(state, null, 2);
+          const blob = new Blob([dataStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `trip-cost-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON exported');
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const msgEl = document.getElementById('backup-status-msg');
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (!parsed || !Array.isArray(parsed.trips) || parsed.trips.length === 0) {
+                throw new Error('Invalid backup format');
+              }
+              state = parsed;
+              saveState();
+              resetExpenseForm();
+              renderAll();
+              msgEl.textContent = 'Backup restored successfully!';
+              msgEl.className = 'text-xs text-center text-emerald-500 font-semibold';
+              msgEl.classList.remove('hidden');
+              showToast('Backup restored');
+            } catch (err) {
+              msgEl.textContent = 'Could not import file. Please select a valid Trip Cost JSON backup.';
+              msgEl.className = 'text-xs text-center text-[#E11D48] font-semibold';
+              msgEl.classList.remove('hidden');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('WhatsApp summary copied!');
+        } catch (err) {
+          showToast('Copy failed. Please try again.');
+        }
+        ta.remove();
+      }
+
+      initTheme();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
